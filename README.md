@@ -1,2 +1,0 @@
-# Cashual
-Aplikasi Pencatat Keuangan
