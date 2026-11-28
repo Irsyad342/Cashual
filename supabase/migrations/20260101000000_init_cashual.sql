@@ -2,6 +2,7 @@
 -- CASHUAL — Personal Finance Manager
 -- Supabase schema: tables, RLS, storage, RPC, triggers, seed categories
 -- Run this file top-to-bottom in: Supabase Dashboard → SQL Editor → New query
+-- Safe to re-run (idempotent: if not exists / drop policy if exists).
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -70,7 +71,9 @@ create table if not exists public.transactions (
   destination_wallet_id uuid references public.wallets(id) on delete set null,
   category_id           uuid references public.categories(id) on delete set null,
   merchant_id           uuid references public.merchants(id) on delete set null,
-  recurring_id          uuid references public.recurring_transactions(id) on delete set null,
+  -- NOTE: FK to recurring_transactions is added later (section 1b),
+  -- because that table is created further down this file.
+  recurring_id          uuid,
   date                  date not null default current_date,
   note                  text,
   receipt_path          text,
@@ -142,6 +145,21 @@ create table if not exists public.recurring_transactions (
   created_at      timestamptz not null default now(),
   updated_at      timestamptz not null default now()
 );
+
+-- 1b. FK transactions.recurring_id → recurring_transactions (table now exists)
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'transactions_recurring_id_fkey'
+      and conrelid = 'public.transactions'::regclass
+  ) then
+    alter table public.transactions
+      add constraint transactions_recurring_id_fkey
+      foreign key (recurring_id) references public.recurring_transactions(id)
+      on delete set null;
+  end if;
+end $$;
 
 create table if not exists public.bill_reminders (
   id                 uuid primary key default gen_random_uuid(),
